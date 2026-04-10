@@ -60,14 +60,11 @@ CLASS business.ItemEntity INHERITS BusinessEntity USE-WIDGET-POOL:
         /* Verify database record exists here in the entity too */
         FIND bItemCheck WHERE bItemCheck.ItemNum = ipiItemNum NO-LOCK NO-ERROR.
         IF NOT AVAILABLE bItemCheck THEN DO:
-             MESSAGE "DEBUG: ItemEntity - Item NOT found in DB via direct FIND" VIEW-AS ALERT-BOX.
              RETURN FALSE.
         END.
 
         /* Build filter for item number - ensuring it is just the WHERE clause if that's what base expects */
         cFilter = "WHERE Item.ItemNum = " + STRING(ipiItemNum).
-        
-        MESSAGE "DEBUG: ItemEntity - Using filter: " + cFilter VIEW-AS ALERT-BOX.
         
         /* Clear any existing data */
         DATASET dsItem:EMPTY-DATASET().
@@ -80,12 +77,9 @@ CLASS business.ItemEntity INHERITS BusinessEntity USE-WIDGET-POOL:
         FOR EACH ttItem:
             iRecordCount = iRecordCount + 1.
         END.
-        MESSAGE "DEBUG: ItemEntity - Records in temp-table after ReadData: " + STRING(iRecordCount) VIEW-AS ALERT-BOX.
         
         /* Check if item was found */
         lFound = CAN-FIND(FIRST ttItem).
-        
-        MESSAGE "DEBUG: ItemEntity - CAN-FIND result: " + STRING(lFound) VIEW-AS ALERT-BOX.
         
         RETURN lFound.
     END METHOD.
