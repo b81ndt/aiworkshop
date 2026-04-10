@@ -39,6 +39,9 @@ CREATE WIDGET-POOL.
 
 /* Local Variable Definitions ---                                       */
 
+/* Include dataset definition for Item */
+{business/ItemDataset.i}
+
 /* _UIB-CODE-BLOCK-END */
 &ANALYZE-RESUME
 
@@ -66,7 +69,7 @@ CREATE WIDGET-POOL.
 /* Standard List Definitions                                            */
 &Scoped-Define ENABLED-OBJECTS FILL-IN_ItemNum FILL-IN_Price BUTTON-4 ~
 BUTTON-3 
-&Scoped-Define DISPLAYED-OBJECTS FILL-IN_ItemNum FILL-IN_Price 
+&Scoped-Define DISPLAYED-OBJECTS FILL-IN_ItemNum FILL-IN_Price
 
 /* Custom List Definitions                                              */
 /* List-1,List-2,List-3,List-4,List-5,List-6                            */
@@ -80,6 +83,10 @@ BUTTON-3
 
 /* Define the widget handle for the window                              */
 DEFINE VARIABLE C-Win AS WIDGET-HANDLE NO-UNDO.
+
+/* Variables for business entity */
+DEFINE VARIABLE objItemEntity AS business.ItemEntity NO-UNDO.
+DEFINE VARIABLE objEntityFactory AS business.EntityFactory NO-UNDO.
 
 /* Definitions of the field level widgets                               */
 DEFINE BUTTON BUTTON-3 
@@ -218,12 +225,24 @@ END.
 &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL BUTTON-3 C-Win
 ON CHOOSE OF BUTTON-3 IN FRAME DEFAULT-FRAME /* Get Item */
 DO:
-  ASSIGN FILL-IN_ItemNum. 
-  FIND FIRST Item WHERE Item.ItemNum = INTEGER(FILL-IN_ItemNum) NO-LOCK NO-ERROR.
-  IF AVAILABLE Item THEN
-  DO:
-     FILL-IN_Price = Item.Price.
-     DISPLAY FILL-IN_Price WITH FRAME {&frame-name}.
+  DEFINE VARIABLE iItemNum AS INTEGER NO-UNDO.
+  DEFINE VARIABLE lFound AS LOGICAL NO-UNDO.
+  
+  ASSIGN iItemNum = INTEGER(FILL-IN_ItemNum).
+  
+  /* Get ItemEntity instance from factory */
+  objEntityFactory = business.EntityFactory:GetInstance().
+  objItemEntity = objEntityFactory:GetItemEntity().
+  
+  /* Get item using business entity */
+  lFound = objItemEntity:GetItemByNumber(iItemNum, OUTPUT DATASET dsItem).
+  
+  IF lFound THEN DO:
+     FIND FIRST ttItem NO-LOCK NO-ERROR.
+     IF AVAILABLE ttItem THEN DO:
+         FILL-IN_Price = ttItem.Price.
+         DISPLAY FILL-IN_Price WITH FRAME {&frame-name}.
+     END.
   END.
   ELSE
      MESSAGE 'Item not found' VIEW-AS ALERT-BOX.
@@ -238,24 +257,39 @@ END.
 &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL BUTTON-4 C-Win
 ON CHOOSE OF BUTTON-4 IN FRAME DEFAULT-FRAME /* Save */
 DO:
-  VAR DECIMAL dTotal.
-  FIND FIRST Item WHERE Item.ItemNum = INTEGER(FILL-IN_ItemNum) EXCLUSIVE-LOCK NO-ERROR.
-  IF AVAILABLE Item THEN
-  DO:
-     ASSIGN FILL-IN_Price.
-     IF FILL-IN_Price = 0 THEN
-     DO:
-         MESSAGE 'Price cannot be empty' VIEW-AS ALERT-BOX.
-         RETURN NO-APPLY. 
+  DEFINE VARIABLE iItemNum AS INTEGER NO-UNDO.
+  DEFINE VARIABLE lValid AS LOGICAL NO-UNDO.
+  DEFINE VARIABLE cErrorMessage AS CHARACTER NO-UNDO.
+  
+  ASSIGN iItemNum = INTEGER(FILL-IN_ItemNum).
+  
+  /* Get ItemEntity instance from factory */
+  objEntityFactory = business.EntityFactory:GetInstance().
+  objItemEntity = objEntityFactory:GetItemEntity().
+  
+  /* Get the item first */
+  IF objItemEntity:GetItemByNumber(iItemNum, OUTPUT DATASET dsItem) THEN DO:
+     FIND FIRST ttItem NO-LOCK NO-ERROR.
+     IF AVAILABLE ttItem THEN DO:
+         /* Update price in temp-table */
+         ttItem.Price = FILL-IN_Price.
+         
+         /* Enable change tracking */
+         DATASET dsItem:TRACKING-CHANGES = TRUE.
+         
+         /* Validate the changes */
+         lValid = objItemEntity:ValidateItem(INPUT DATASET dsItem).
+         
+         IF lValid THEN DO:
+             /* Save the changes */
+             objItemEntity:UpdateItem(INPUT-OUTPUT DATASET dsItem).
+         END.
+         ELSE DO:
+             /* Get validation error message */
+             cErrorMessage = objItemEntity:GetValidationErrorMessage(INPUT DATASET dsItem).
+             MESSAGE cErrorMessage VIEW-AS ALERT-BOX.
+         END.
      END.
-     dTotal = Item.OnHand * FILL-IN_Price.
-     IF dTotal > 6000 THEN
-     DO:
-         MESSAGE 'Total value onhand will be ' dTotal 
-                 ', should not be larger than 6000' VIEW-AS ALERT-BOX.
-         RETURN NO-APPLY.
-     END.
-     Item.Price = FILL-IN_Price.    
   END.
   ELSE
      MESSAGE 'Item not found' VIEW-AS ALERT-BOX.
@@ -269,7 +303,6 @@ END.
 &UNDEFINE SELF-NAME
 
 &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK C-Win 
-
 
 /* ***************************  Main Block  *************************** */
 
