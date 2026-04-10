@@ -1,0 +1,65 @@
+# Sports2000 Database Schema Summary
+
+This is a summary of the Sports2000 database schema used in the AI Workshop project.
+
+## Key Tables
+
+### Customer
+- Primary Key: CustNum
+- Fields: Name, Address, City, State, Country, Phone, Contact, SalesRep, Comments, CreditLimit, Balance, Terms, Discount, PostalCode, Fax
+- Area: Cust_Data
+
+### Item
+- Primary Key: ItemNum
+- Fields: ItemName, CatPage, Price, CatDescription, OnHand, Allocated, ReOrder
+- Used for inventory management
+
+### Order
+- Primary Key: OrderNum
+- Related to: OrderLine, Customer
+- Used for order processing
+
+### OrderLine
+- Primary Key: OrderNum, LineNum
+- Related to: Order, Item
+- Contains line items for orders
+
+### BillTo
+- Primary Key: CustNum, BillToID
+- Contains billing address information for customers
+
+### Other Tables
+- Benefits: Employee benefits
+- Bin: Warehouse bin locations
+- Employee: Employee information
+- Invoice: Invoice records
+- InvoiceLine: Invoice line items
+- PurchaseOrder: Purchase orders
+- Ref: Reference data
+- SalesRep: Sales representatives
+- State: State/province codes
+- Supplier: Supplier information
+- Warehouse: Warehouse locations
+
+## Sequences
+
+The database includes sequences for:
+- NextCustNum: Customer numbers (starts at 1000)
+- NextItemNum: Item numbers (starts at 100)
+- NextOrdNum: Order numbers (starts at 1000)
+- NextInvNum: Invoice numbers (starts at 1000)
+- And others for various entities
+
+## Database Areas
+
+- Cust_Data: Customer data
+- Employee: Employee-related tables
+- Inventory: Inventory management tables
+- Order: Order processing tables
+- Reference: Reference data tables
+
+## Notes
+
+- Full schema available in: dump/sports2000.df
+- This is the standard OpenEdge Sports2000 sample database
+- Used for demonstrating ABL data access patterns
